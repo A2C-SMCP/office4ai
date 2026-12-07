@@ -9,6 +9,7 @@ MCPServerConfig 单元测试 | MCPServerConfig unit tests
 """
 
 import os
+import sys
 from unittest.mock import patch
 
 import pytest
@@ -23,10 +24,18 @@ class TestMCPServerConfig:
     def test_default_config(self):
         """测试默认配置 | Test default configuration"""
         with patch.dict(os.environ, {}, clear=True):
-            config = MCPServerConfig()
+            config = MCPServerConfig(config_sources=MCPServerConfig.CONFIG_SOURCES)
             assert config.transport == "stdio"
             assert config.host == "127.0.0.1"
             assert config.port == 8000
+            assert config.socketio_port is None
+            assert config.socketio_https_port is None
+
+    def test_socketio_https_port_from_environment_and_cli(self):
+        with patch.dict(os.environ, {"SOCKETIO_HTTPS_PORT": "4455"}, clear=True):
+            assert MCPServerConfig(config_sources=MCPServerConfig.CONFIG_SOURCES).socketio_https_port == 4455
+            with patch.object(sys, "argv", ["office4ai-mcp", "--socketio-https-port", "4466"]):
+                assert MCPServerConfig(config_sources=MCPServerConfig.CONFIG_SOURCES).socketio_https_port == 4466
 
     def test_stdio_transport(self):
         """测试 stdio 传输模式 | Test stdio transport mode"""
