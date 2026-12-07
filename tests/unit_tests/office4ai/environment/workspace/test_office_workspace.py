@@ -4,10 +4,14 @@ Test OfficeWorkspace functionality
 测试 OfficeWorkspace 的核心功能。
 """
 
+import ssl
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import pytest
 
+from office4ai.certs.generator import generate_ca, generate_server_cert
 from office4ai.environment.workspace.base import DocumentStatus, OfficeAction
 from office4ai.environment.workspace.office_workspace import OfficeWorkspace, format_wire_error
 from office4ai.environment.workspace.socketio.services.connection_manager import (
@@ -327,6 +331,22 @@ class TestOfficeWorkspace:
 
         await office_workspace.stop()
         assert office_workspace.is_running is False
+
+    @pytest.mark.asyncio
+    async def test_explicit_https_listener_without_http(self, tmp_path: Path, unused_tcp_port: int) -> None:
+        ca_certificate, ca_key = generate_ca(tmp_path)
+        generate_server_cert(tmp_path, ca_certificate, ca_key)
+        ssl_context = ssl.create_default_context(cafile=str(tmp_path / "ca.pem"))
+        workspace = OfficeWorkspace(port=None, https_port=unused_tcp_port, cert_dir=tmp_path)
+
+        await workspace.start()
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(f"https://127.0.0.1:{unused_tcp_port}/health", ssl=ssl_context) as response:
+                    assert response.status == 200
+                    assert (await response.json())["status"] == "ok"
+        finally:
+            await workspace.stop()
 
     # ========================================================================
     # Test utility methods

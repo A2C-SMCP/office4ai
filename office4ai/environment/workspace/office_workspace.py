@@ -91,26 +91,32 @@ class OfficeWorkspace(BaseWorkspace):
     def __init__(
         self,
         host: str = "127.0.0.1",
-        port: int = 3000,
+        port: int | None = 3000,
         config: SocketIOConfig = default_config,
         use_https: bool = True,
         cert_dir: Path | None = None,
+        *,
+        https_port: int | None = None,
     ):
         """
         初始化 Office Workspace
 
         Args:
             host: 绑定地址 (默认 localhost)
-            port: 绑定端口 (默认 3000)
+            port: HTTP 端口 (默认 3000，None 禁用 HTTP)
             config: Socket.IO 配置
             use_https: 是否启用 HTTPS (默认 True)
             cert_dir: 证书目录 (默认使用 certs.get_cert_dir())
+            https_port: HTTPS 端口 (默认使用 HTTP 端口加 1443)
         """
+        if port is None and (not use_https or https_port is None):
+            raise ValueError("An HTTP or HTTPS port is required")
         self.host = host
         self.port = port
         self.config = config
         self.use_https = use_https
         self.cert_dir = cert_dir
+        self.https_port = https_port if https_port is not None else (port + 1443 if port is not None else None)
 
         # Socket.IO 服务器和应用
         self.sio_server: socketio.AsyncServer | None = None
@@ -251,31 +257,33 @@ class OfficeWorkspace(BaseWorkspace):
             self.runner = web.AppRunner(self.app)
             await self.runner.setup()
 
-            # 启动 HTTP 站点
-            self._site = web.TCPSite(self.runner, self.host, self.port)
-            await self._site.start()
-
             self._running = True
 
-            logger.info("=" * 60)
-            logger.info("✅ Office Workspace started")
-            logger.info(f"HTTP:  http://{self.host}:{self.port}")
+            if self.port is not None:
+                self._site = web.TCPSite(self.runner, self.host, self.port)
+                await self._site.start()
+                logger.info(f"HTTP:  http://{self.host}:{self.port}")
 
             # 启动 HTTPS 站点（如果启用）
-            if self.use_https:
+            if self.use_https and self.https_port is not None:
                 from office4ai.certs.paths import create_ssl_context
 
                 try:
                     ssl_context = create_ssl_context(self.cert_dir)
-                    https_port = self.port + 1443  # 3000 + 1443 = 4443
-                    self._https_site = web.TCPSite(self.runner, self.host, https_port, ssl_context=ssl_context)
+                    self._https_site = web.TCPSite(self.runner, self.host, self.https_port, ssl_context=ssl_context)
                     await self._https_site.start()
-                    logger.info(f"HTTPS: https://{self.host}:{https_port}")
+                    logger.info(f"HTTPS: https://{self.host}:{self.https_port}")
                 except FileNotFoundError as e:
+                    if self.port is None:
+                        raise
                     logger.warning(f"SSL certificates not found, skipping HTTPS: {e}")
 
             logger.info("=" * 60)
-            logger.info(f"Health check: http://{self.host}:{self.port}/health")
+            logger.info("✅ Office Workspace started")
+            if self._https_site is not None:
+                logger.info(f"Health check: https://{self.host}:{self.https_port}/health")
+            if self._site is not None:
+                logger.info(f"Health check: http://{self.host}:{self.port}/health")
             logger.info(f"Bind address: {self.host} (localhost only)")
             logger.info("=" * 60)
 

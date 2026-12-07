@@ -23,23 +23,17 @@
 Office4AI 使用 HTTPS 与 Office Add-In 通信。运行 `setup` 生成并安装本地 CA 证书：
 
 ```bash
-uvx office4ai-mcp setup
+uvx --from office4ai==0.4.2 office4ai-mcp setup
 ```
 
 将生成本地 CA 和服务器证书，并将 CA 安装到系统信任存储（需要管理员权限）。
 
-### 2. 启动服务
-
-```bash
-uvx office4ai-mcp serve
-```
-
-### 3. 配置 MCP 客户端
+### 2. 配置 MCP 客户端
 
 #### Claude Code（推荐）
 
 ```bash
-claude mcp add office4ai -- uvx --from office4ai office4ai-mcp
+claude mcp add office4ai -- uvx --from office4ai==0.4.2 office4ai-mcp serve
 ```
 
 #### Claude Desktop / Cursor 等 MCP 客户端
@@ -51,17 +45,32 @@ claude mcp add office4ai -- uvx --from office4ai office4ai-mcp
   "mcpServers": {
     "office4ai": {
       "command": "uvx",
-      "args": ["office4ai-mcp", "serve"]
+      "args": [
+        "--from",
+        "office4ai==0.4.2",
+        "office4ai-mcp",
+        "serve"
+      ]
     }
   }
 }
 ```
 
-### 4. 安装 Office Add-In
+如果无法访问 PyPI，可从官网 wheel 启动同一版本：
 
-Office Add-In 通过 Socket.IO 连接 Microsoft Office 与 MCP Server。
+```bash
+uvx --from https://office4ai.turingfocus.cn/downloads/office4ai-0.4.2-py3-none-any.whl office4ai-mcp serve
+```
 
-> Add-In 安装说明将另行提供，敬请关注。
+### 3. 安装 Office Add-In
+
+安装对应 Office 应用的正式清单，再在 Office 中打开 **TFEditor4Office**。MCP 启动后，插件默认通过 Socket.IO 连接 `https://127.0.0.1:4443`。
+
+| 插件 | 安装清单 |
+|------|----------|
+| Word | [Word](https://office4ai.turingfocus.cn/manifests/word-manifest.xml) |
+| Excel | [Excel](https://office4ai.turingfocus.cn/manifests/excel-manifest.xml) |
+| PowerPoint | [PowerPoint](https://office4ai.turingfocus.cn/manifests/ppt-manifest.xml) |
 
 ## 可用工具
 
@@ -102,7 +111,8 @@ office4ai-mcp <command>
 | `--transport` | `TRANSPORT` | `stdio` | MCP 传输方式：`stdio`、`sse` 或 `streamable-http` |
 | `--host` | `HOST` | `127.0.0.1` | 服务器绑定地址 |
 | `--port` | `PORT` | `8000` | MCP HTTP 端口（用于 `sse`/`streamable-http`） |
-| `--socketio-port` | `SOCKETIO_PORT` | `3000` | Socket.IO 端口（Add-In 连接） |
+| `--socketio-https-port` | `SOCKETIO_HTTPS_PORT` | `4443` | Office 加载项连接的 HTTPS 端口 |
+| `--socketio-port` | `SOCKETIO_PORT` | 未启用 | 可选的旧版 HTTP 端口，单独设置时 HTTPS 端口为该值加 `1443` |
 
 ### 证书位置
 

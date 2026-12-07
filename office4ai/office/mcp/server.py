@@ -48,10 +48,14 @@ class OfficeMCPServer(BaseMCPServer):
 
     def __init__(self, config: MCPServerConfig, cert_dir: Path | None = None, skills_root: Path | None = None) -> None:
         # 同步：创建 workspace 实例 (未启动)
+        https_port = config.socketio_https_port
+        if https_port is None and config.socketio_port is None:
+            https_port = 4443
         self.workspace = OfficeWorkspace(
             host=config.host,
             port=config.socketio_port,
             cert_dir=cert_dir,
+            https_port=https_port,
         )
         # SKILL 包分发根须在 super().__init__() → _register_resources() 之前就位。
         self._skills_root = self._resolve_skills_root(skills_root)
